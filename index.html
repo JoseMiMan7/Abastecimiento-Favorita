@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Abastecimiento de Suministros — Corporación Favorita</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- =====================================================================
+       ENCABEZADO PRINCIPAL: Marca, Selector de Perfil y Reinicio de Datos
+       ===================================================================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="36" height="36" rx="9" fill="#C81E1E" />
+            <path d="M9 11h18v4H13v4h10v4H13v6H9V11z" fill="#FFFFFF" />
+            <circle cx="25" cy="25" r="3" fill="#FCA5A5" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Abastecimiento de Suministros</h1>
+          <p>Corporación Favorita · Gestión departamental</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="profile-switcher">
+          <label for="profileSelect">Perfil activo</label>
+          <select id="profileSelect" aria-label="Seleccionar perfil activo">
+            <option value="solicitante">Departamento solicitante</option>
+            <option value="jefatura">Jefatura del departamento</option>
+            <option value="bodega">Bodega</option>
+            <option value="compras">Compras</option>
+            <option value="finanzas">Finanzas</option>
+          </select>
+        </div>
+
+        <button type="button" id="btnResetData" class="btn btn-outline-light btn-sm" title="Restaurar inventario, presupuestos y solicitudes iniciales">
+          Reiniciar datos de prueba
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Aviso obligatorio de simulación de perfiles -->
+  <div class="demo-banner" role="note">
+    <div class="demo-banner-inner">
+      <svg class="icon-sm" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
+      </svg>
+      <span><strong>Simulación de perfiles con fines demostrativos, no es autenticación real.</strong></span>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       NAVEGACIÓN POR PESTAÑAS (SPA)
+       ===================================================================== -->
+  <nav class="subnav" aria-label="Secciones principales">
+    <div class="subnav-inner">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="seguimiento" id="tabBtnSeguimiento">
+          <span>Seguimiento y tablero</span>
+          <span class="tab-badge" id="badgePendientes" title="Solicitudes con acción pendiente para el perfil actual">0</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="nueva" id="tabBtnNueva">
+          <span id="tabNuevaLabel">Nueva solicitud</span>
+          <span class="tab-lock" id="tabNuevaLock" hidden aria-hidden="true">Solo solicitante</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="recursos" id="tabBtnRecursos">
+          <span>Inventario y presupuestos</span>
+        </button>
+      </div>
+
+      <div class="active-role-pill" id="activeRoleSummary"></div>
+    </div>
+  </nav>
+
+  <!-- =====================================================================
+       CONTENIDO PRINCIPAL
+       ===================================================================== -->
+  <main class="container">
+    <!-- -------------------------------------------------------------------
+         VISTA 1: SEGUIMIENTO Y TABLERO DE INDICADORES
+         ------------------------------------------------------------------- -->
+    <section id="viewSeguimiento" class="view active" role="tabpanel" aria-labelledby="tabBtnSeguimiento">
+      <!-- Cinta contextual del perfil activo -->
+      <div class="role-strip" id="roleStrip"></div>
+
+      <!-- Tablero de 4 indicadores calculados dinámicamente -->
+      <section aria-label="Indicadores de gestión" class="kpi-section">
+        <div class="section-header-row">
+          <div>
+            <h2>Tablero de indicadores</h2>
+            <p class="muted" id="kpiScopeNote">Calculados en tiempo real a partir de todos los registros guardados.</p>
+          </div>
+          <div class="rules-pills" aria-label="Reglas de negocio activas">
+            <span class="rule-chip" title="Artículo, cantidad > 0, justificación y centro de costo obligatorios">R1 Validación</span>
+            <span class="rule-chip" title="Aprobación obligatoria de Jefatura antes de avanzar">R2 Jefatura</span>
+            <span class="rule-chip" title="Bodega revisa stock antes de comprar">R3 Stock</span>
+            <span class="rule-chip" title="Finanzas valida presupuesto antes de emitir OC">R4 Presupuesto</span>
+            <span class="rule-chip" title="Ingreso y pago solo si pedido coincide con OC y está en buen estado">R5 Conformidad</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <!-- Indicador 1: Solicitudes por estado -->
+          <article class="card kpi-card kpi-card-wide">
+            <div class="kpi-head">
+              <div>
+                <span class="kpi-eyebrow">Indicador 1</span>
+                <h3>Solicitudes por estado</h3>
+              </div>
+              <span class="kpi-total-badge" id="kpiTotalSolicitudes">0 total</span>
+            </div>
+            <div id="kpiPorEstado" class="status-bars"></div>
+            <p class="kpi-footnote">Haz clic en un estado para filtrar el listado inferior.</p>
+          </article>
+
+          <!-- Indicador 2: % atendido con stock sin comprar -->
+          <article class="card kpi-card">
+            <div class="kpi-head">
+              <div>
+                <span class="kpi-eyebrow">Indicador 2</span>
+                <h3>Atendido con stock sin comprar</h3>
+              </div>
+            </div>
+            <div class="kpi-metric-ring">
+              <svg viewBox="0 0 84 84" class="ring-svg" aria-hidden="true">
+                <circle class="ring-bg" cx="42" cy="42" r="34" />
+                <circle class="ring-fill" id="kpiStockRing" cx="42" cy="42" r="34" />
+              </svg>
+              <div class="kpi-metric-text">
+                <span class="kpi-value" id="kpiStockPct">0%</span>
+                <span class="kpi-sub" id="kpiStockDetail">0 de 0 evaluadas</span>
+              </div>
+            </div>
+            <p class="kpi-footnote" id="kpiStockFootnote">Porcentaje sobre solicitudes evaluadas por Bodega.</p>
+          </article>
+
+          <!-- Indicador 4: Tasa de devolución de pedidos -->
+          <article class="card kpi-card">
+            <div class="kpi-head">
+              <div>
+                <span class="kpi-eyebrow">Indicador 4</span>
+                <h3>Tasa de devolución de pedidos</h3>
+              </div>
+            </div>
+            <div class="kpi-return-block">
+              <div class="kpi-value-lg" id="kpiReturnPct">0%</div>
+              <div class="kpi-sub" id="kpiReturnDetail">0 devoluciones en 0 verificaciones</div>
+              <div class="kpi-meta-row">
+                <span class="mini-stat">En "Devuelto" ahora: <strong id="kpiReturnActive">0</strong></span>
+              </div>
+            </div>
+            <p class="kpi-footnote">Devoluciones registradas entre verificaciones de pedidos en Bodega.</p>
+          </article>
+
+          <!-- Indicador 3: Gasto autorizado por centro de costo frente a presupuesto -->
+          <article class="card kpi-card kpi-card-full">
+            <div class="kpi-head">
+              <div>
+                <span class="kpi-eyebrow">Indicador 3</span>
+                <h3>Gasto autorizado por centro de costo frente a su presupuesto</h3>
+              </div>
+              <span class="kpi-total-badge" id="kpiBudgetGlobal">$0.00 / $0.00</span>
+            </div>
+            <div id="kpiPresupuestos" class="budget-grid"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Listado con búsqueda y filtro por estado -->
+      <section class="card list-card" aria-label="Listado de solicitudes">
+        <div class="list-toolbar">
+          <div>
+            <h2>Listado de solicitudes</h2>
+            <p class="muted" id="listCountLabel">Mostrando 0 solicitudes</p>
+          </div>
+          <div class="toolbar-filters">
+            <div class="search-wrap">
+              <svg class="icon-sm search-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
+              </svg>
+              <input type="search" id="searchInput" placeholder="Buscar por ID, artículo, CC, proveedor, OC..." aria-label="Buscar solicitudes" />
+            </div>
+
+            <select id="statusFilter" aria-label="Filtrar por estado">
+              <option value="TODOS">Todos los estados</option>
+              <option value="MIS_PENDIENTES">Pendientes de mi perfil</option>
+            </select>
+
+            <button type="button" id="btnClearFilters" class="btn btn-secondary btn-sm" hidden>Limpiar filtros</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Artículo y cantidad</th>
+                <th>Centro de costo</th>
+                <th>Solicitante</th>
+                <th>Estado</th>
+                <th>OC / Proveedor</th>
+                <th>Responsable actual</th>
+                <th class="col-actions">Gestión</th>
+              </tr>
+            </thead>
+            <tbody id="requestsTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="emptyState" class="empty-state" hidden>
+          <p class="empty-title">No se encontraron solicitudes con los filtros aplicados.</p>
+          <p class="muted">Ajusta la búsqueda o cambia el filtro de estado.</p>
+        </div>
+      </section>
+    </section>
+
+    <!-- -------------------------------------------------------------------
+         VISTA 2: NUEVA SOLICITUD (Regla R1)
+         ------------------------------------------------------------------- -->
+    <section id="viewNueva" class="view" role="tabpanel" aria-labelledby="tabBtnNueva" hidden>
+      <div class="card form-card">
+        <div class="card-header-bordered">
+          <div>
+            <h2>Crear nueva solicitud de suministros</h2>
+            <p class="muted">Completa todos los campos obligatorios para enviar la solicitud a revisión de Jefatura (Regla R1).</p>
+          </div>
+          <span class="rule-chip">Paso 1 → Enviada</span>
+        </div>
+
+        <!-- Aviso de permiso si el perfil activo no es Solicitante -->
+        <div id="newRequestLockedBanner" class="permission-banner" hidden></div>
+
+        <form id="newRequestForm" novalidate>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="reqArticulo">Artículo solicitado <span class="req">*</span></label>
+              <select id="reqArticulo" required>
+                <option value="">Selecciona un artículo...</option>
+              </select>
+              <span class="field-hint" id="reqArticuloHint">El stock disponible se mostrará aquí como referencia.</span>
+              <span class="field-error" id="errReqArticulo"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="reqCantidad">Cantidad solicitada <span class="req">*</span></label>
+              <input type="number" id="reqCantidad" min="1" step="1" placeholder="Ej. 10" required />
+              <span class="field-hint">Debe ser un número entero mayor a 0.</span>
+              <span class="field-error" id="errReqCantidad"></span>
+            </div>
+
+            <div class="form-group form-group-full">
+              <label for="reqCentroCosto">Centro de costo <span class="req">*</span></label>
+              <select id="reqCentroCosto" required>
+                <option value="">Selecciona un centro de costo...</option>
+              </select>
+              <span class="field-hint" id="reqCcHint">Finanzas verificará el presupuesto disponible en caso de requerir compra (R4).</span>
+              <span class="field-error" id="errReqCentroCosto"></span>
+            </div>
+
+            <div class="form-group form-group-full">
+              <label for="reqJustificacion">Justificación <span class="req">*</span></label>
+              <textarea id="reqJustificacion" rows="4" placeholder="Describe por qué se requiere el suministro y su uso operativo..." required></textarea>
+              <span class="field-error" id="errReqJustificacion"></span>
+            </div>
+          </div>
+
+          <div class="form-summary-bar" id="newRequestEstimate" hidden></div>
+
+          <div class="form-actions">
+            <button type="button" id="btnCancelNew" class="btn btn-secondary">Volver al seguimiento</button>
+            <button type="submit" id="btnSubmitNew" class="btn btn-primary">Enviar solicitud</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- -------------------------------------------------------------------
+         VISTA 3: INVENTARIO Y PRESUPUESTOS
+         ------------------------------------------------------------------- -->
+    <section id="viewRecursos" class="view" role="tabpanel" aria-labelledby="tabBtnRecursos" hidden>
+      <div class="resources-grid">
+        <div class="card">
+          <div class="card-header-bordered">
+            <div>
+              <h2>Inventario de artículos en bodega</h2>
+              <p class="muted">Existencias actuales actualizadas automáticamente con ingresos conformes (R5) y entregas.</p>
+            </div>
+            <span class="kpi-total-badge" id="invCountBadge">6 artículos</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Artículo</th>
+                  <th>Unidad</th>
+                  <th class="col-num">Costo ref.</th>
+                  <th class="col-num">Stock actual</th>
+                  <th>Disponibilidad</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-bordered">
+            <div>
+              <h2>Centros de costo y presupuesto</h2>
+              <p class="muted">El gasto autorizado se descuenta cuando Finanzas autoriza una cotización (R4).</p>
+            </div>
+            <span class="kpi-total-badge" id="ccCountBadge">3 centros</span>
+          </div>
+          <div id="costCentersDetail" class="cc-detail-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       PANEL LATERAL (DRAWER) DE DETALLE, ACCIONES E HISTORIAL
+       ===================================================================== -->
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="detailDrawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-id-row">
+          <h2 id="drawerTitle">SOL-2026-000</h2>
+          <span id="drawerStatusBadge" class="status-badge">Estado</span>
+        </div>
+        <p id="drawerSubtitle" class="muted"></p>
+      </div>
+      <button type="button" id="btnCloseDrawer" class="icon-btn" aria-label="Cerrar detalle">&times;</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Flujo visual de 10 pasos -->
+      <div class="drawer-section">
+        <h3 class="section-mini-title">Progreso del flujo</h3>
+        <div id="drawerStepper" class="stepper"></div>
+      </div>
+
+      <!-- Resumen de la solicitud -->
+      <div class="drawer-section">
+        <h3 class="section-mini-title">Resumen de la solicitud</h3>
+        <div id="drawerSummaryGrid" class="summary-grid"></div>
+      </div>
+
+      <!-- Acciones según el paso y permisos -->
+      <div class="drawer-section">
+        <h3 class="section-mini-title">Gestión del paso actual</h3>
+        <div id="drawerActionsPanel" class="actions-panel"></div>
+      </div>
+
+      <!-- Historial de auditoría (quién, qué, cuándo) -->
+      <div class="drawer-section">
+        <h3 class="section-mini-title">Historial de la solicitud</h3>
+        <ol id="drawerHistory" class="timeline"></ol>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =====================================================================
+       MODAL DE CONFIRMACIÓN PARA REINICIAR DATOS
+       ===================================================================== -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
+    <div class="modal-card">
+      <h3 id="confirmTitle">¿Reiniciar datos de prueba?</h3>
+      <p class="muted">
+        Se borrarán los cambios guardados en <code>localStorage</code> y se restaurarán el inventario inicial de 6 artículos, los 3 centros de costo y las 6 solicitudes de ejemplo.
+      </p>
+      <div class="modal-actions">
+        <button type="button" id="btnCancelReset" class="btn btn-secondary">Cancelar</button>
+        <button type="button" id="btnConfirmReset" class="btn btn-danger">Sí, reiniciar datos</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de notificaciones toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Proceso de abastecimiento de suministros · Corporación Favorita</span>
+      <span>Datos persistidos localmente en el navegador (<code>localStorage</code>)</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
